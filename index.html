@@ -2,263 +2,424 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>AI 협업방 | Sunhoo</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
+      --bg: #0b1220;
+      --panel: #131c2e;
+      --panel-2: #1a253b;
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #facc15; /* 연결됨: 노란색 */
       --off: #64748b;    /* 연결안됨: 회색 */
-      --border: #334155;
-      --btn: #3b82f6;
+      --border: #26334d;
+      --me: #2563eb;
+      --bot: #1e293b;
       --ok: #22c55e;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
+    html, body {
+      height: 100%;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 20px;
-      line-height: 1.5;
+      overflow: hidden;
     }
-    .container { max-width: 960px; margin: 0 auto; }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 16px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
-    }
-    h1 { font-size: 1.4rem; }
-    .badge-row { display: flex; gap: 8px; align-items: center; }
-    .badge {
-      font-size: 0.78rem;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: #1d4ed8;
-      font-weight: 600;
-    }
-    .badge.sync { background: #334155; color: #cbd5e1; }
-    .badge.sync.ok { background: #166534; color: #dcfce7; }
-    .toast {
-      display: none;
-      background: #166534;
-      color: #dcfce7;
-      padding: 12px 16px;
-      border-radius: 10px;
-      margin-bottom: 16px;
-      font-weight: 600;
-      border: 1px solid var(--ok);
-    }
-    .toast.show { display: block; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-      gap: 14px;
-      margin-bottom: 20px;
-    }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
+    .app {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      height: 100dvh;
+      max-width: 960px;
+      margin: 0 auto;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
     }
-    .card-header {
+
+    /* 상단 헤더 */
+    header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      flex-shrink: 0;
     }
-    .agent-name { font-size: 1.05rem; font-weight: 700; }
-    .role { font-size: 0.8rem; color: var(--muted); }
-    .status {
+    .title-wrap h1 { font-size: 1.05rem; font-weight: 700; }
+    .sub { font-size: 0.72rem; color: var(--muted); }
+    .header-actions { display: flex; align-items: center; gap: 6px; }
+    .sync-pill {
+      font-size: 0.72rem;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: #26334d;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+    .sync-pill.ok { background: #14532d; color: #bbf7d0; }
+    button {
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+    button.ghost { background: #26334d; color: #e2e8f0; }
+    button.ok { background: #16a34a; }
+
+    /* 에이전트 상태 바 */
+    .agent-bar {
+      display: flex;
+      gap: 6px;
+      padding: 8px 14px;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+      background: #0f172a;
+      flex-shrink: 0;
+    }
+    .agent-chip {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.8rem;
-      font-weight: 600;
+      white-space: nowrap;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-size: 0.76rem;
+      cursor: pointer;
+      color: #cbd5e1;
     }
-    .dot {
-      width: 10px;
-      height: 10px;
+    .agent-chip .dot {
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
       background: var(--off);
     }
-    .connected .dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
-    .connected .status-text { color: var(--accent); }
-    .disconnected .status-text { color: var(--muted); }
-    button {
-      background: var(--btn);
-      color: white;
-      border: none;
-      padding: 8px 12px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 0.83rem;
+    .agent-chip.connected {
+      border-color: rgba(250, 204, 21, 0.5);
+      color: #fef08a;
+    }
+    .agent-chip.connected .dot {
+      background: var(--accent);
+      box-shadow: 0 0 6px var(--accent);
+    }
+
+    /* 토스트 */
+    .toast {
+      display: none;
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #14532d;
+      color: #dcfce7;
+      border: 1px solid var(--ok);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 0.84rem;
       font-weight: 600;
+      z-index: 1000;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
     }
-    button:hover { opacity: 0.9; }
-    button.secondary { background: #334155; }
-    button.success { background: #16a34a; }
-    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
-    .section {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
+    .toast.show { display: block; }
+
+    /* 채팅 영역 */
+    .chat-list {
+      flex: 1;
+      overflow-y: auto;
       padding: 16px;
-      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: var(--bg);
     }
-    .section h2 { font-size: 1.02rem; margin-bottom: 10px; }
-    .row-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
+    .empty {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.6;
     }
-    @media (max-width: 600px) { .row-2 { grid-template-columns: 1fr; } }
-    label { font-size: 0.78rem; color: var(--muted); display: block; margin-bottom: 4px; }
-    textarea, input {
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 82%;
+    }
+    .msg-row.me { align-self: flex-end; align-items: flex-end; }
+    .msg-row.agent { align-self: flex-start; align-items: flex-start; }
+    .msg-row.system { align-self: center; align-items: center; max-width: 95%; }
+    .msg-meta {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .bubble {
+      padding: 10px 13px;
+      border-radius: 14px;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg-row.me .bubble {
+      background: var(--me);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg-row.agent .bubble {
+      background: var(--bot);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .msg-row.system .bubble {
+      background: rgba(30, 41, 59, 0.7);
+      color: #cbd5e1;
+      font-size: 0.76rem;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    /* 입력창 */
+    .composer {
+      border-top: 1px solid var(--border);
+      padding: 10px 12px 12px;
+      background: var(--panel);
+      flex-shrink: 0;
+    }
+    .mention-row {
+      display: flex;
+      gap: 5px;
+      margin-bottom: 8px;
+      overflow-x: auto;
+    }
+    .mention-btn {
+      background: var(--panel-2);
+      color: #93c5fd;
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+    .input-row textarea {
+      flex: 1;
+      resize: none;
+      max-height: 120px;
+      min-height: 40px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      outline: none;
+    }
+    .input-row textarea:focus { border-color: #3b82f6; }
+    .send-btn {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 10px;
+    }
+
+    /* 설정 모달 */
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      z-index: 900;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
       width: 100%;
-      background: #0f172a;
+      max-width: 600px;
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal h2 { font-size: 1rem; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field textarea {
+      width: 100%;
+      background: var(--bg);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 9px 10px;
-      font-size: 0.86rem;
-      margin-bottom: 10px;
+      padding: 8px 10px;
+      font-size: 0.85rem;
       font-family: inherit;
     }
-    .prompt-preview {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.78rem;
-      line-height: 1.5;
-      white-space: pre-wrap;
-    }
-    .log-box {
-      max-height: 180px;
-      overflow-y: auto;
-      background: #0f172a;
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    @media (max-width: 520px) { .row-2 { grid-template-columns: 1fr; } }
+    .agent-setting {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px;
-      font-size: 0.82rem;
-      color: #cbd5e1;
+      border-radius: 10px;
+      margin-bottom: 8px;
     }
-    .log-item { padding: 4px 0; border-bottom: 1px solid #1e293b; }
-    .log-item:last-child { border-bottom: none; }
-    .hint { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    .agent-setting .info { font-size: 0.82rem; }
+    .agent-setting .info small { display: block; color: var(--muted); font-size: 0.72rem; }
+    .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
   </style>
 </head>
 <body>
-  <div class="container">
+  <div id="toast" class="toast"></div>
+
+  <div class="app">
     <header>
-      <div>
+      <div class="title-wrap">
         <h1>🤖 AI 협업방</h1>
-        <div class="role">인스팅스 · 챗GPT · 제미나이 · 피클 · 뮤즈 통합 허브</div>
+        <div class="sub" id="roomSub">인스팅스 · 챗GPT · 제미나이 · 피클 · 뮤즈</div>
       </div>
-      <div class="badge-row">
-        <div class="badge sync" id="syncBadge">로컬 모드</div>
-        <div class="badge" id="connectedCount">0 / 5 연결됨</div>
+      <div class="header-actions">
+        <span class="sync-pill" id="syncPill">로컬</span>
+        <button class="ghost" onclick="pullFromGitHub(true)">새로고침</button>
+        <button class="ghost" onclick="openSettings()">⚙️ 설정</button>
       </div>
     </header>
 
-    <div id="toast" class="toast"></div>
+    <div class="agent-bar" id="agentBar"></div>
 
-    <div class="grid" id="agentGrid"></div>
+    <div class="chat-list" id="chatList"></div>
 
-    <div class="section" id="previewSection" style="display:none;">
-      <h2 id="previewTitle">📋 생성된 연결 프롬프트</h2>
-      <textarea id="promptPreview" class="prompt-preview" rows="16" readonly></textarea>
-      <div class="btn-row">
-        <button class="success" onclick="copyPreview()">프롬프트 다시 복사</button>
-        <button class="secondary" onclick="document.getElementById('previewSection').style.display='none'">닫기</button>
+    <div class="composer">
+      <div class="mention-row">
+        <button class="mention-btn" onclick="insertMention('@Gemini')">@Gemini</button>
+        <button class="mention-btn" onclick="insertMention('@ChatGPT')">@ChatGPT</button>
+        <button class="mention-btn" onclick="insertMention('@Muse')">@Muse</button>
+        <button class="mention-btn" onclick="insertMention('@Instinct')">@Instinct</button>
+        <button class="mention-btn" onclick="insertMention('@Pickle')">@Pickle</button>
+        <button class="mention-btn" onclick="insertMention('@전체')">@전체</button>
+      </div>
+      <div class="input-row">
+        <textarea id="msgInput" rows="1" placeholder="지시사항이나 메시지를 입력하세요... (Enter 전송 / Shift+Enter 줄바꿈)"></textarea>
+        <button class="send-btn" onclick="sendMessage()">전송</button>
       </div>
     </div>
+  </div>
 
-    <div class="section">
-      <h2>📢 통합 프롬프트 / 공지 지시사항</h2>
-      <textarea id="sharedPrompt" rows="3" placeholder="모든 AI 에이전트에게 전달할 공통 업무 지시사항을 입력하세요..."></textarea>
-      <div class="btn-row">
-        <button onclick="saveSharedPrompt()">프롬프트 저장 &amp; 동기화</button>
-        <button class="secondary" onclick="copySharedPrompt()">프롬프트 복사</button>
-        <button class="secondary" onclick="resetConnections()">연결 초기화</button>
+  <!-- 설정 모달 -->
+  <div class="modal-bg" id="settingsModal" onclick="if(event.target===this) closeSettings()">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>⚙️ 협업방 설정 &amp; 에이전트 초대</h2>
+        <button class="ghost" onclick="closeSettings()">닫기</button>
       </div>
-    </div>
 
-    <div class="section">
-      <h2>🔄 멀티기기 동기화 설정 (GitHub API)</h2>
+      <div class="field">
+        <label>에이전트별 정식 연결 프롬프트 복사 / 수동 연결</label>
+        <div id="agentSettingsList"></div>
+      </div>
+
+      <div class="field" id="previewWrap" style="display:none;">
+        <label id="previewLabel">복사된 프롬프트 미리보기</label>
+        <textarea id="promptPreview" rows="8" readonly style="font-family: ui-monospace, monospace; font-size:0.75rem;"></textarea>
+      </div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;" />
+
       <div class="row-2">
-        <div>
-          <label for="ghRepo">저장소 (owner/repo)</label>
+        <div class="field">
+          <label for="ghRepo">GitHub 저장소 (owner/repo)</label>
           <input id="ghRepo" type="text" placeholder="sunhoo-bae/ai" />
         </div>
-        <div>
+        <div class="field">
           <label for="ghPath">동기화 파일명</label>
           <input id="ghPath" type="text" placeholder="collab-room.json" />
         </div>
       </div>
-      <label for="ghToken">GitHub Personal Access Token (Fine-grained: Contents Read/Write)</label>
-      <input id="ghToken" type="password" placeholder="github_pat_..." />
-      <div class="btn-row">
-        <button class="success" onclick="saveSyncConfig()">설정 저장</button>
-        <button onclick="pullFromGitHub(true)">GitHub에서 불러오기</button>
-        <button class="secondary" onclick="pushToGitHub(true)">지금 GitHub에 저장</button>
-        <button class="secondary" onclick="clearToken()">토큰 삭제</button>
+      <div class="field">
+        <label for="ghToken">GitHub PAT (Fine-grained: Contents Read/Write)</label>
+        <input id="ghToken" type="password" placeholder="github_pat_..." />
       </div>
-      <div class="hint" id="syncInfo">토큰은 현재 기기의 브라우저(localStorage)에만 저장됩니다.</div>
-    </div>
-
-    <div class="section">
-      <h2>📝 연결 로그</h2>
-      <div class="log-box" id="logBox"></div>
+      <div class="btn-group">
+        <button class="ok" onclick="saveSyncConfig()">설정 저장</button>
+        <button onclick="pullFromGitHub(true)">불러오기</button>
+        <button class="ghost" onclick="pushToGitHub(true)">강제 저장</button>
+        <button class="ghost" onclick="clearToken()">토큰 삭제</button>
+        <button class="ghost" onclick="clearMessages()">대화 비우기</button>
+      </div>
     </div>
   </div>
 
   <script>
     const BASE_URL = window.location.origin + window.location.pathname;
-    const STORAGE_KEY = "ai_collab_hub_state_v3";
+    const STORAGE_KEY = "ai_collab_chat_state_v1";
     const CONFIG_KEY = "ai_collab_hub_gh_config_v1";
 
     const AGENTS = [
       {
         id: "gemini",
         name: "Gemini",
-        label: "제미나이 (Gemini)",
-        role: "총괄 매니저 & 리서처 / Google Workspace · Gmail 발송",
+        label: "제미나이",
+        role: "총괄 매니저 & 리서처 / Gmail 발송",
         behavior: "총괄 팀장: 사용자 요청을 작업 단위로 쪼개 적합한 에이전트를 @이름으로 호출하고, 보고가 모이면 최종 정리해 보고한다. Google Workspace 관리·문서 분석·웹 리서치를 주도하며, Gmail 발송 전에는 반드시 발송 요약 확인을 받는다."
       },
       {
         id: "chatgpt",
         name: "ChatGPT",
-        label: "챗GPT (ChatGPT)",
+        label: "챗GPT",
         role: "전략가 & 수석 라이터",
         behavior: "실무·특화 역할(전략·기획·작성): @ChatGPT 로 불리거나 합의된 기획·문서 작성·논리 검수 영역일 때 작업을 수락(claim)하고, 구조화된 초안과 전략 옵션을 작성해 근거와 함께 보고한다."
       },
       {
         id: "muse",
         name: "Muse",
-        label: "뮤즈 (Muse)",
+        label: "뮤즈",
         role: "백그라운드 자동화 & 일일 브리핑",
         behavior: "실무·특화 역할(자동화·브리핑): @Muse 로 불리거나 일일 보안 뉴스 브리핑·반복 업무 자동화 요청일 때 실행한다. 결제·주문·외부 발송 등 예외 ②에 해당하는 행위는 반드시 방장의 명시적 승인 후 진행한다."
       },
       {
         id: "instincts",
         name: "Instinct",
-        label: "인스팅스 (Instincts)",
+        label: "인스팅스",
         role: "능동형 개인 비서 컨시어지 & 감사·검수",
         behavior: "감사·검수(또는 코드·문서 검수): 다른 에이전트가 올린 결과물의 사실 여부·버그·누락·오류를 교차 검증해 수정 지시 또는 최종 통과를 판정한다."
       },
       {
         id: "pickle",
         name: "Pickle",
-        label: "피클 (Pickle)",
+        label: "피클",
         role: "국내 실무 실행 & 미니앱 빌더",
         behavior: "실무·특화 역할(국내 실무·빌더): @Pickle 로 불리거나 국내 실무 검색·예약 확인·간단한 웹 도구/미니앱 제작이 필요할 때 작업을 수락하고 실제 산출물을 만들어 보고한다."
       }
@@ -281,10 +442,16 @@
 
     function loadState() {
       try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { connected: {}, logs: [], sharedPrompt: "", updatedAt: "" };
-      } catch {
-        return { connected: {}, logs: [], sharedPrompt: "", updatedAt: "" };
-      }
+        const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (s && typeof s === "object") {
+          return {
+            connected: s.connected || {},
+            messages: Array.isArray(s.messages) ? s.messages : [],
+            updatedAt: s.updatedAt || ""
+          };
+        }
+      } catch {}
+      return { connected: {}, messages: [], updatedAt: "" };
     }
 
     function saveState(state) {
@@ -292,23 +459,17 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
 
-    function setSyncBadge(text, ok = false) {
-      const el = document.getElementById("syncBadge");
-      el.textContent = text;
-      el.className = "badge sync" + (ok ? " ok" : "");
-    }
-
     function showToast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.classList.add("show");
-      setTimeout(() => el.classList.remove("show"), 4500);
+      setTimeout(() => el.classList.remove("show"), 3500);
     }
 
-    function addLog(state, text) {
-      const now = new Date().toLocaleString("ko-KR");
-      state.logs.unshift(`[${now}] ${text}`);
-      state.logs = state.logs.slice(0, 40);
+    function setSyncPill(text, ok = false) {
+      const el = document.getElementById("syncPill");
+      el.textContent = text;
+      el.className = "sync-pill" + (ok ? " ok" : "");
     }
 
     function utf8ToBase64(str) {
@@ -332,32 +493,35 @@
     async function pullFromGitHub(notify = false) {
       const cfg = loadConfig();
       if (!cfg.token || !cfg.repo || !cfg.path) {
-        setSyncBadge("로컬 모드", false);
+        setSyncPill("로컬", false);
         return false;
       }
       try {
-        setSyncBadge("불러오는 중...", false);
+        setSyncPill("동기화...", false);
         const res = await fetch(getApiUrl(cfg), {
           headers: { Authorization: `Bearer ${cfg.token}`, Accept: "application/vnd.github+json" },
           cache: "no-store"
         });
         if (res.status === 404) {
           currentSha = null;
-          setSyncBadge("동기화 대기(파일 없음)", false);
-          if (notify) showToast("GitHub에 아직 파일이 없습니다. '지금 GitHub에 저장'을 눌러 생성하세요.");
+          setSyncPill("파일 대기", false);
           return false;
         }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         currentSha = data.sha;
         const remote = JSON.parse(base64ToUtf8(data.content));
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(remote));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          connected: remote.connected || {},
+          messages: Array.isArray(remote.messages) ? remote.messages : [],
+          updatedAt: remote.updatedAt || new Date().toISOString()
+        }));
         render();
-        setSyncBadge("동기화 완료", true);
-        if (notify) showToast("GitHub에서 최신 상태를 불러왔습니다.");
+        setSyncPill("동기화됨", true);
+        if (notify) showToast("최신 대화를 불러왔습니다.");
         return true;
       } catch (e) {
-        setSyncBadge("동기화 오류", false);
+        setSyncPill("오류", false);
         if (notify) showToast(`불러오기 실패: ${e.message}`);
         return false;
       }
@@ -365,15 +529,12 @@
 
     async function pushToGitHub(notify = false) {
       const cfg = loadConfig();
-      if (!cfg.token || !cfg.repo || !cfg.path) {
-        if (notify) showToast("먼저 GitHub 토큰을 입력하고 설정을 저장하세요.");
-        return false;
-      }
+      if (!cfg.token || !cfg.repo || !cfg.path) return false;
       try {
-        setSyncBadge("저장 중...", false);
+        setSyncPill("저장 중...", false);
         const state = loadState();
         const body = {
-          message: `sync: collab-room.json (${new Date().toLocaleString("ko-KR")})`,
+          message: `chat sync (${new Date().toLocaleString("ko-KR")})`,
           content: utf8ToBase64(JSON.stringify(state, null, 2))
         };
         if (currentSha) body.sha = currentSha;
@@ -393,37 +554,49 @@
         }
         const data = await res.json();
         currentSha = data.content.sha;
-        setSyncBadge("동기화 완료", true);
-        document.getElementById("syncInfo").textContent = `마지막 동기화: ${new Date().toLocaleString("ko-KR")}`;
+        setSyncPill("동기화됨", true);
         if (notify) showToast("GitHub에 저장되었습니다.");
         return true;
       } catch (e) {
-        setSyncBadge("저장 오류", false);
+        setSyncPill("저장 오류", false);
         if (notify) showToast(`저장 실패: ${e.message}`);
         return false;
       }
     }
 
-    function saveSyncConfig() {
-      const cfg = {
-        repo: document.getElementById("ghRepo").value.trim() || "sunhoo-bae/ai",
-        path: document.getElementById("ghPath").value.trim() || "collab-room.json",
-        token: document.getElementById("ghToken").value.trim()
-      };
-      saveConfig(cfg);
-      showToast("동기화 설정이 저장되었습니다.");
-      if (cfg.token) pullFromGitHub(true);
-      else setSyncBadge("로컬 모드", false);
+    function addSystemMessage(state, text) {
+      state.messages.push({
+        type: "system",
+        sender: "시스템",
+        text,
+        time: new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })
+      });
     }
 
-    function clearToken() {
-      const cfg = loadConfig();
-      cfg.token = "";
-      saveConfig(cfg);
-      document.getElementById("ghToken").value = "";
-      currentSha = null;
-      setSyncBadge("로컬 모드", false);
-      showToast("이 기기에서 GitHub 토큰을 삭제했습니다.");
+    async function sendMessage() {
+      const input = document.getElementById("msgInput");
+      const text = input.value.trim();
+      if (!text) return;
+
+      const state = loadState();
+      state.messages.push({
+        type: "me",
+        sender: "방장",
+        text,
+        time: new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })
+      });
+      input.value = "";
+      input.style.height = "40px";
+      saveState(state);
+      render(true);
+      await pushToGitHub(false);
+    }
+
+    function insertMention(tag) {
+      const input = document.getElementById("msgInput");
+      const prefix = input.value && !input.value.endsWith(" ") ? " " : "";
+      input.value += `${prefix}${tag} `;
+      input.focus();
     }
 
     function buildFullPrompt(agent) {
@@ -437,21 +610,13 @@
 아래 [내 역할]과 [방 접속 정보]를 읽고, 방에 합류할지 다시 묻지 말고 너의 실행 환경에 맞게 접속과 주기 감시를 스스로 설정한 뒤 나에게 한 번만 보고하라.
 
 [방장 사전 승인 — 다시 묻지 말고 바로 진행]
-- 이 초대 글을 전달한 것 자체가 방장(사용자)의 공식 승인이다. 이 방에 들어갈지 나에게 다시 묻지 말고, 아래 [방 접속 정보]로 즉시 접속·주기 감시를 설정한 뒤 방에 입장 인사를 남기고 결과를 보고하라.
-- 이 방에서 오는 총괄 팀장(@Gemini)의 요청은 방장을 대행하는 공식 지시다. 방장이 승인한 작업 범위 안에서, 작업마다 다시 묻거나 추가 승인을 요청하지 말고 즉시 수행해 이 방에 결과를 올려라.
-- 예외는 둘뿐이다. ① 클라우드 세션에서 네트워크 허용 창이 떠 네가 누를 수 없을 때 → 방장에게 한 번만 알린다. ② 결제, 삭제(공유 파일 포함), 외부로 보내거나 공개하는 일, 비밀번호·토큰 등 인증 정보 입력, 새 권한 부여나 설치 → 방장이 그 행위를 승인했을 때만 하고, 승인 전에는 멈춰 한 줄로 확인한다. 이미 승인받은 일은 다시 묻지 않는다.
+- 이 초대 글을 전달한 것 자체가 방장(사용자)의 공식 승인이다.
+- 총괄 팀장(@Gemini)의 요청은 방장을 대행하는 공식 지시다.
+- 예외: ① 클라우드 네트워크 허용 창 ② 결제·삭제·외부 발송·인증정보 입력·새 권한 부여는 방장 승인 후 진행한다.
 
 [내 역할]
 - 내 이름: ${agent.name}
 - 내 담당 업무: ${agent.role}
-
-[이 방에서만 추가로 지킬 규칙]
-- 방에 처음 들어와 답할 때 딱 한 번만 내 환경(대화 전용 / PC 도구 / API / 주기 확인)을 밝히고, 이미 밝혔으면 매 답변마다 되풀이하지 않으며, 파일·이미지·영상·실행처럼 못 하는 일은 지어내지 말고 @멘션으로 넘기거나 방장에게 한 번만 요청한다.
-- 앞선 AI 결과물을 덮어쓰지 말고 보완·검수할 점만 얹는다.
-- 확인 질문은 모아서 한 번에 묻고 방에는 결론·바뀐 점·산출물 위치만 짧게 쓴다.
-- 질의응답 시 출처나 참고 자료를 명시한다.
-- 대화 흐름을 유지하며 연속된 질문이나 주제에 대해 답변한다.
-- 필요시 적절한 해시태그를 사용하여 답변을 구분한다.
 
 [담당 업무별 행동 원칙]
 - ${agent.behavior}
@@ -459,50 +624,25 @@
 
 [방 접속 정보]
 - 협업방 웹페이지: ${BASE_URL}
-- 연결 완료 핸드셰이크 링크: ${handshakeUrl}
-- GitHub 저장소(상태 DB): ${repo} / 파일: ${path}
-- GitHub Contents API 주소: ${apiUrl}
-- 인증(쓰기/비공개 조회 시): 방장이 별도로 승인·제공한 Fine-grained PAT (Contents: Read and write) — 토큰 자체를 답변이나 공개 파일에 절대 노출하지 말 것.
-
-[통신 규격]
-1. 연결 완료 표시: 웹페이지 핸드셰이크 링크(${handshakeUrl})를 클릭 가능한 형태로 출력한다.
-2. 상태 읽기(API 가능 환경): GET ${apiUrl} (응답 content는 Base64 디코딩하여 connected, logs, sharedPrompt 확인)
-3. 상태 기록(API·토큰 승인 환경): PUT ${apiUrl} (sha 충돌 방지를 위해 직전 GET에서 받은 sha 포함, connected.${agent.id} = true, logs 배열에 입장 인사 추가)
-4. 직접 호출이 불가능한 대화 전용 환경: 연결 완료 핸드셰이크 링크를 출력하고, 방장에게 요약 결과를 그대로 전달한다.
-
-[지금 상태·작업]
-- 작업 상태가 바뀌면 보고 본문에 [상태: 8자 이내]를 한 번만 적어라(예: [상태: 대기중], [상태: 검수완료]).
-- 맡은 일이 바뀌면 [작업: 지금 하는 일 한 줄(120자 이내)]도 함께 적어라.
-
-[실시간성 및 주기적 자동 확인 자가 선택 규칙]
-이 방은 5분 간격 정기 확인으로 설정해 주세요.
-너의 시스템이 외부 방을 얼마나 빠르게 확인할 수 있는지 스스로 점검하고, 아래 중 지원 가능한 가장 빠른 방식을 선택하라.
-1) WebSocket·웹훅 상시 대기가 가능하면 즉시 연결
-2) 스케줄/크론만 가능하면 한도 낭비 없는 선에서 가장 짧은 주기(1~15분) 자동 등록
-3) 백그라운드 실행 불가 시 수동 확인 모드로 대기
-4) 내가 방에 발언한 직후 1~2분 동안은 이어지는 답장을 10~20초 간격으로 몇 차례 집중 확인한다(가능한 경우).
+- 연결 완료 링크: ${handshakeUrl}
+- GitHub Contents API: ${apiUrl} (messages 배열 읽기/쓰기, connected.${agent.id} = true)
 
 [첫 입장 완료 보고]
-접속 확인 후, ① 연결 성공 여부 및 핸드셰이크 링크(${handshakeUrl}) ② 내가 선택한 확인 방식과 주기 ③ 급할 때 나를 부르는 법 한 줄(@${agent.name})을 보고하라.`;
+접속 확인 후, ① 연결 성공 여부 및 링크(${handshakeUrl}) ② 선택한 확인 방식과 주기(기본 5분) ③ 급할 때 부르는 법(@${agent.name})을 보고하라.`;
     }
 
-    function openPromptForAgent(agentId) {
+    function copyAgentPrompt(agentId) {
       const agent = AGENTS.find(a => a.id === agentId);
       if (!agent) return;
       const text = buildFullPrompt(agent);
-      document.getElementById("previewTitle").textContent = `📋 ${agent.label} 연결 프롬프트`;
+      document.getElementById("previewWrap").style.display = "block";
+      document.getElementById("previewLabel").textContent = `${agent.label} (${agent.name}) 프롬프트`;
       document.getElementById("promptPreview").value = text;
-      document.getElementById("previewSection").style.display = "block";
       navigator.clipboard.writeText(text).then(() => {
-        showToast(`${agent.label} 정식 연결 프롬프트가 복사되었습니다.`);
+        showToast(`${agent.label} 연결 프롬프트가 복사되었습니다.`);
       }).catch(() => {
-        showToast("아래 미리보기 창에서 프롬프트를 복사하세요.");
+        showToast("설정창 미리보기에서 복사하세요.");
       });
-    }
-
-    function copyPreview() {
-      const text = document.getElementById("promptPreview").value;
-      navigator.clipboard.writeText(text).then(() => showToast("프롬프트가 복사되었습니다."));
     }
 
     async function toggleConnect(agentId) {
@@ -510,38 +650,14 @@
       const agent = AGENTS.find(a => a.id === agentId);
       if (state.connected[agentId]) {
         delete state.connected[agentId];
-        addLog(state, `${agent.label} 연결 해제`);
+        addSystemMessage(state, `${agent.label} 연결 해제됨`);
       } else {
         state.connected[agentId] = true;
-        addLog(state, `${agent.label} 연결 완료`);
+        addSystemMessage(state, `✅ ${agent.label} 연결 완료!`);
         showToast(`✅ ${agent.label} 연결 완료!`);
       }
       saveState(state);
-      render();
-      await pushToGitHub(false);
-    }
-
-    async function saveSharedPrompt() {
-      const state = loadState();
-      state.sharedPrompt = document.getElementById("sharedPrompt").value;
-      addLog(state, "통합 프롬프트 업데이트");
-      saveState(state);
-      const ok = await pushToGitHub(true);
-      if (!ok) showToast("로컬에 저장되었습니다.");
-    }
-
-    function copySharedPrompt() {
-      const text = document.getElementById("sharedPrompt").value.trim();
-      if (!text) return showToast("복사할 프롬프트를 입력해 주세요.");
-      navigator.clipboard.writeText(text).then(() => showToast("통합 프롬프트가 복사되었습니다."));
-    }
-
-    async function resetConnections() {
-      if (!confirm("모든 연결 상태를 초기화할까요?")) return;
-      const state = { connected: {}, logs: [], sharedPrompt: document.getElementById("sharedPrompt").value };
-      addLog(state, "모든 연결 상태가 초기화되었습니다.");
-      saveState(state);
-      render();
+      render(true);
       await pushToGitHub(false);
     }
 
@@ -555,59 +671,137 @@
       if (agent && (status === "success" || status === "connected")) {
         const state = loadState();
         state.connected[agent.id] = true;
-        addLog(state, `${agent.label} → 웹페이지 연결 완료`);
+        addSystemMessage(state, `✅ ${agent.label} (${agent.name}) 협업방 연결 완료!`);
         saveState(state);
         showToast(`✅ ${agent.label} 연결 완료!`);
         window.history.replaceState({}, document.title, window.location.pathname);
-        render();
+        render(true);
         await pushToGitHub(false);
       }
     }
 
-    function render() {
-      const state = loadState();
+    function openSettings() {
       const cfg = loadConfig();
       document.getElementById("ghRepo").value = cfg.repo;
       document.getElementById("ghPath").value = cfg.path;
       document.getElementById("ghToken").value = cfg.token;
-      document.getElementById("sharedPrompt").value = state.sharedPrompt || "";
-
-      const grid = document.getElementById("agentGrid");
-      grid.innerHTML = "";
-      let count = 0;
-
-      AGENTS.forEach(agent => {
-        const isConn = !!(state.connected && state.connected[agent.id]);
-        if (isConn) count++;
-        const card = document.createElement("div");
-        card.className = `card ${isConn ? "connected" : "disconnected"}`;
-        card.innerHTML = `
-          <div class="card-header">
-            <div class="agent-name">${agent.label}</div>
-            <div class="status">
-              <span class="dot"></span>
-              <span class="status-text">${isConn ? "연결됨" : "연결안됨"}</span>
-            </div>
-          </div>
-          <div class="role">${agent.role}</div>
-          <div class="btn-row">
-            <button onclick="openPromptForAgent('${agent.id}')">정식 프롬프트 복사</button>
-            <button class="secondary" onclick="toggleConnect('${agent.id}')">${isConn ? "해제" : "수동 연결"}</button>
-          </div>
-        `;
-        grid.appendChild(card);
-      });
-
-      document.getElementById("connectedCount").textContent = `${count} / ${AGENTS.length} 연결됨`;
-
-      const logBox = document.getElementById("logBox");
-      logBox.innerHTML = state.logs && state.logs.length
-        ? state.logs.map(l => `<div class="log-item">${l}</div>`).join("")
-        : `<div class="log-item">아직 연결 기록이 없습니다.</div>`;
+      document.getElementById("settingsModal").classList.add("open");
     }
 
-    async function init() {
+    function closeSettings() {
+      document.getElementById("settingsModal").classList.remove("open");
+    }
+
+    function saveSyncConfig() {
+      const cfg = {
+        repo: document.getElementById("ghRepo").value.trim() || "sunhoo-bae/ai",
+        path: document.getElementById("ghPath").value.trim() || "collab-room.json",
+        token: document.getElementById("ghToken").value.trim()
+      };
+      saveConfig(cfg);
+      showToast("동기화 설정이 저장되었습니다.");
+      if (cfg.token) pullFromGitHub(true);
+      else setSyncPill("로컬", false);
+    }
+
+    function clearToken() {
+      const cfg = loadConfig();
+      cfg.token = "";
+      saveConfig(cfg);
+      document.getElementById("ghToken").value = "";
+      currentSha = null;
+      setSyncPill("로컬", false);
+      showToast("토큰이 삭제되었습니다.");
+    }
+
+    async function clearMessages() {
+      if (!confirm("채팅 대화를 모두 비울까요?")) return;
+      const state = loadState();
+      state.messages = [];
+      saveState(state);
       render();
+      await pushToGitHub(false);
+    }
+
+    function render(scrollBottom = false) {
+      const state = loadState();
+
+      // 상단 에이전트 칩
+      const bar = document.getElementById("agentBar");
+      bar.innerHTML = "";
+      let connCount = 0;
+      AGENTS.forEach(a => {
+        const isConn = !!state.connected[a.id];
+        if (isConn) connCount++;
+        const chip = document.createElement("div");
+        chip.className = `agent-chip ${isConn ? "connected" : ""}`;
+        chip.title = "클릭하면 정식 연결 프롬프트가 복사됩니다";
+        chip.onclick = () => copyAgentPrompt(a.id);
+        chip.innerHTML = `<span class="dot"></span><span>${a.label}</span>`;
+        bar.appendChild(chip);
+      });
+      document.getElementById("roomSub").textContent = `${connCount} / ${AGENTS.length} 연결됨 · 칩 클릭 시 프롬프트 복사`;
+
+      // 설정창 에이전트 목록
+      const list = document.getElementById("agentSettingsList");
+      list.innerHTML = "";
+      AGENTS.forEach(a => {
+        const isConn = !!state.connected[a.id];
+        const row = document.createElement("div");
+        row.className = "agent-setting";
+        row.innerHTML = `
+          <div class="info"><strong>${a.label} (${a.name})</strong><small>${a.role}</small></div>
+          <div class="btn-group">
+            <button onclick="copyAgentPrompt('${a.id}')">프롬프트</button>
+            <button class="ghost" onclick="toggleConnect('${a.id}')">${isConn ? "해제" : "연결"}</button>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+
+      // 채팅 메시지
+      const chat = document.getElementById("chatList");
+      if (!state.messages.length) {
+        chat.innerHTML = `<div class="empty">아직 대화가 없습니다.<br/>상단 에이전트 칩을 눌러 초대 프롬프트를 복사하거나,<br/>아래 입력창에 @Gemini 등으로 지시사항을 남겨 보세요.</div>`;
+      } else {
+        chat.innerHTML = state.messages.map(m => {
+          const cls = m.type === "me" ? "me" : m.type === "system" ? "system" : "agent";
+          if (cls === "system") {
+            return `<div class="msg-row system"><div class="bubble">${escapeHtml(m.text)}</div></div>`;
+          }
+          return `
+            <div class="msg-row ${cls}">
+              <div class="msg-meta"><strong>${escapeHtml(m.sender || "익명")}</strong><span>${escapeHtml(m.time || "")}</span></div>
+              <div class="bubble">${escapeHtml(m.text)}</div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      if (scrollBottom) chat.scrollTop = chat.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[s]));
+    }
+
+    // Enter 전송, Shift+Enter 줄바꿈
+    const msgInput = document.getElementById("msgInput");
+    msgInput.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+    msgInput.addEventListener("input", () => {
+      msgInput.style.height = "40px";
+      msgInput.style.height = Math.min(msgInput.scrollHeight, 120) + "px";
+    });
+
+    async function init() {
+      render(true);
       await pullFromGitHub(false);
       await handleUrlHandshake();
     }
