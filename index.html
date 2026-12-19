@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 협업방 | Sunhoo</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #facc15; /* 연결됨: 노란색 */
+      --off: #64748b;    /* 연결안됨: 회색 */
+      --border: #334155;
+      --btn: #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .container { max-width: 900px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.4rem; }
+    .badge {
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #1d4ed8;
+    }
+    .toast {
+      display: none;
+      background: #166534;
+      color: #dcfce7;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-weight: 600;
+      border: 1px solid #22c55e;
+    }
+    .toast.show { display: block; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .agent-name { font-size: 1.05rem; font-weight: 700; }
+    .role { font-size: 0.8rem; color: var(--muted); }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--off);
+    }
+    .connected .dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .connected .status-text { color: var(--accent); }
+    .disconnected .status-text { color: var(--muted); }
+    button {
+      background: var(--btn);
+      color: white;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    button:hover { opacity: 0.9; }
+    button.secondary { background: #334155; }
+    .btn-row { display: flex; gap: 8px; margin-top: auto; }
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .section h2 { font-size: 1.05rem; margin-bottom: 10px; }
+    textarea, input {
+      width: 100%;
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+    }
+    .log-box {
+      max-height: 180px;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+    }
+    .log-item { padding: 4px 0; border-bottom: 1px solid #1e293b; }
+    .log-item:last-child { border-bottom: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🤖 AI 협업방</h1>
+        <div class="role">인스팅스 · 챗GPT · 제미나이 · 피클 · 뮤즈 통합 허브</div>
+      </div>
+      <div class="badge" id="connectedCount">0 / 5 연결됨</div>
+    </header>
+
+    <div id="toast" class="toast"></div>
+
+    <div class="grid" id="agentGrid"></div>
+
+    <div class="section">
+      <h2>📢 통합 프롬프트 / 지시사항</h2>
+      <textarea id="sharedPrompt" rows="3" placeholder="모든 AI 에이전트에게 전달할 공통 업무 지시사항을 입력하세요..."></textarea>
+      <div class="btn-row">
+        <button onclick="copySharedPrompt()">프롬프트 복사</button>
+        <button class="secondary" onclick="resetConnections()">연결 초기화</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>📝 연결 로그</h2>
+      <div class="log-box" id="logBox"></div>
+    </div>
+  </div>
+
+  <script>
+    const BASE_URL = window.location.origin + window.location.pathname;
+    const STORAGE_KEY = "ai_collab_hub_state_v1";
+
+    const AGENTS = [
+      { id: "gemini", name: "제미나이 (Gemini)", role: "총괄 매니저 & 리서처 / Gmail 발송" },
+      { id: "chatgpt", name: "챗GPT (ChatGPT)", role: "전략가 & 수석 라이터" },
+      { id: "muse", name: "뮤즈 (Muse)", role: "백그라운드 자동화 & 뉴스 브리핑" },
+      { id: "instincts", name: "인스팅스 (Instincts)", role: "능동형 개인 비서 & 감사·검수" },
+      { id: "pickle", name: "피클 (Pickle)", role: "국내 실무 실행 & 미니앱 빌더" }
+    ];
+
+    function loadState() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { connected: {}, logs: [] };
+      } catch {
+        return { connected: {}, logs: [] };
+      }
+    }
+
+    function saveState(state) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 5000);
+    }
+
+    function addLog(text) {
+      const state = loadState();
+      const now = new Date().toLocaleString("ko-KR");
+      state.logs.unshift(`[${now}] ${text}`);
+      state.logs = state.logs.slice(0, 30);
+      saveState(state);
+    }
+
+    function buildConnectUrl(agentId) {
+      return `${BASE_URL}?agent=${encodeURIComponent(agentId)}&status=success`;
+    }
+
+    function copyAgentPrompt(agentId, agentName) {
+      const url = buildConnectUrl(agentId);
+      const prompt = `당신은 나의 AI 협업방의 [${agentName}]입니다. 아래 연결 링크를 클릭하거나 그대로 출력하여 웹페이지와 연결 상태를 완료해 주세요.\n\n연결 링크: ${url}`;
+      navigator.clipboard.writeText(prompt).then(() => {
+        showToast(`${agentName} 연결 프롬프트가 복사되었습니다.`);
+      });
+    }
+
+    function toggleConnect(agentId) {
+      const state = loadState();
+      const agent = AGENTS.find(a => a.id === agentId);
+      if (state.connected[agentId]) {
+        delete state.connected[agentId];
+        addLog(`${agent.name} 연결 해제`);
+      } else {
+        state.connected[agentId] = true;
+        addLog(`${agent.name} 연결 완료`);
+        showToast(`✅ ${agent.name} 연결 완료!`);
+      }
+      saveState(state);
+      render();
+    }
+
+    function copySharedPrompt() {
+      const text = document.getElementById("sharedPrompt").value.trim();
+      if (!text) return showToast("복사할 프롬프트를 입력해 주세요.");
+      navigator.clipboard.writeText(text).then(() => {
+        showToast("통합 프롬프트가 복사되었습니다.");
+      });
+    }
+
+    function resetConnections() {
+      if (!confirm("모든 연결 상태를 초기화할까요?")) return;
+      saveState({ connected: {}, logs: ["모든 연결 상태가 초기화되었습니다."] });
+      render();
+    }
+
+    function handleUrlHandshake() {
+      const params = new URLSearchParams(window.location.search);
+      const agentId = params.get("agent");
+      const status = params.get("status");
+      if (!agentId) return;
+
+      const agent = AGENTS.find(a => a.id === agentId.toLowerCase());
+      if (agent && (status === "success" || status === "connected")) {
+        const state = loadState();
+        state.connected[agent.id] = true;
+        saveState(state);
+        addLog(`${agent.name} → 웹페이지 연결 완료`);
+        showToast(`✅ ${agent.name} 연결 완료!`);
+        // URL 파라미터 정리
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
+
+    function render() {
+      const state = loadState();
+      const grid = document.getElementById("agentGrid");
+      grid.innerHTML = "";
+
+      let count = 0;
+      AGENTS.forEach(agent => {
+        const isConn = !!state.connected[agent.id];
+        if (isConn) count++;
+
+        const card = document.createElement("div");
+        card.className = `card ${isConn ? "connected" : "disconnected"}`;
+        card.innerHTML = `
+          <div class="card-header">
+            <div class="agent-name">${agent.name}</div>
+            <div class="status">
+              <span class="dot"></span>
+              <span class="status-text">${isConn ? "연결됨" : "연결안됨"}</span>
+            </div>
+          </div>
+          <div class="role">${agent.role}</div>
+          <div class="btn-row">
+            <button onclick="copyAgentPrompt('${agent.id}', '${agent.name}')">프롬프트 복사</button>
+            <button class="secondary" onclick="toggleConnect('${agent.id}')">${isConn ? "해제" : "수동 연결"}</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      document.getElementById("connectedCount").textContent = `${count} / ${AGENTS.length} 연결됨`;
+
+      const logBox = document.getElementById("logBox");
+      logBox.innerHTML = state.logs.length
+        ? state.logs.map(l => `<div class="log-item">${l}</div>`).join("")
+        : `<div class="log-item">아직 연결 기록이 없습니다.</div>`;
+    }
+
+    handleUrlHandshake();
+    render();
+  </script>
+</body>
+</html>
